@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WAV Audio Transcriber and Sentiment Analyzer</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f5f7fa;
+      margin: 0; padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      color: #333;
+    }
+
+    h1 {
+      margin-top: 40px;
+      color: #007acc;
+    }
+
+    form {
+      margin-top: 20px;
+      background: white;
+      padding: 20px 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 350px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    label {
+      font-weight: bold;
+      margin-bottom: 8px;
+      align-self: flex-start;
+    }
+
+    input[type="file"] {
+      margin-bottom: 5px;
+    }
+
+    .note {
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 15px;
+      align-self: flex-start;
+    }
+
+    button {
+      background-color: #007acc;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.25s ease;
+      width: 100%;
+    }
+
+    button:hover {
+      background-color: #005f99;
+    }
+
+    #result-box {
+      margin-top: 30px;
+      background: #222;
+      color: #d0f0ff;
+      padding: 20px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 600px;
+      white-space: pre-wrap;
+      font-family: monospace;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      min-height: 120px;
+    }
+
+    #error-msg {
+      color: #c00;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>WAV Audio Transcriber and Sentiment Analyzer</h1>
+
+  <form id="upload-form">
+    <label for="wavFile">Upload WAV File</label>
+    <input type="file" id="wavFile" name="wavFile" accept=".wav" required />
+    <div class="note">Make sure you upload a WAV file</div>
+    <button type="submit">Upload and Transcribe</button>
+  </form>
+
+  <div id="error-msg"></div>
+  <pre id="result-box">JSON result will appear here after upload.</pre>
+
+  <script>
+    const form = document.getElementById('upload-form');
+    const resultBox = document.getElementById('result-box');
+    const errorMsg = document.getElementById('error-msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorMsg.textContent = '';
+      resultBox.textContent = 'Processing...';
+
+      const fileInput = document.getElementById('wavFile');
+      const file = fileInput.files[0];
+
+      if (!file) {
+        errorMsg.textContent = 'Please select a WAV file before uploading.';
+        resultBox.textContent = '';
+        return;
+      }
+
+      if (file.type !== 'audio/wav') {
+        errorMsg.textContent = 'Only WAV files are supported!';
+        resultBox.textContent = '';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const response = await fetch('/upload-audio', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+  let errorText = 'Upload failed';
+
+  try {
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const errData = await response.json();
+      errorText = errData.detail || errorText;
+    } else {
+      errorText = await response.text();
+    }
+  } catch (e) {
+    errorText = 'Unexpected error occurred';
+  }
+
+  throw new Error(errorText);
+}
+
+        const data = await response.json();
+
+        resultBox.textContent = `
+Transcription:
+${data.transcription}
+
+
+Sentiment Analysis: ${data.analyze?.sentiment?.label ?? "No sentiment"}
+
+Emotion Analysis:
+${data.analyze?.emotions.map(emo => `${emo.label}: ${emo.score.toFixed(2)}`).join('\n')}
+        `;
+      } catch (error) {
+        errorMsg.textContent = `Error: ${error.message}`;
+        resultBox.textContent = '';
+      }
+    });
+  </script>
+
+</body>
+</html>
+
